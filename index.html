@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>長安國小資訊應用競賽</title>
+    <title>長安國小 | 資訊應用競賽</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Noto Serif TC (全站改用思源宋體) -->
@@ -108,6 +108,7 @@
         .lib-btn-orange { background-color: #0EA5E9; color: white; }
         .lib-btn-purple { background-color: #6366F1; color: white; }
         .lib-btn-pink { background-color: #8B5CF6; color: white; }
+        .lib-btn-teal { background-color: #14B8A6; color: white; }
         .lib-btn-red { background-color: #EF4444; color: white; }
         .lib-btn-outline { border: 1px solid #CBD5E1; background: white; color: #475569; }
         .lib-btn-outline:hover { background: #F8FAFC; }
@@ -181,7 +182,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-          const firebaseConfig = {
+              const firebaseConfig = {
   apiKey: "AIzaSyAOfAUMdUWJ1rDfkrLt-B3egRhv8kOVUc4",
   authDomain: "chanesgame.firebaseapp.com",
   projectId: "chanesgame",
@@ -257,6 +258,7 @@
                 categories: [],
                 works: [],
                 users: [],
+                albums: [],
                 settings: {
                     title: '長安國小',
                     subtitle: '資訊應用競賽',
@@ -287,6 +289,9 @@
             }
             state.data.works.forEach(w => {
                 if (w.academicYear) yearSet.add(String(w.academicYear));
+            });
+            state.data.albums.forEach(a => {
+                if (a.academicYear) yearSet.add(String(a.academicYear));
             });
             return Array.from(yearSet).sort((a, b) => Number(b) - Number(a) || b.localeCompare(a));
         };
@@ -357,7 +362,7 @@
 
         const setupRealtimeListeners = () => {
             cleanupListeners();
-            const collections = ['news', 'categories', 'works', 'users', 'settings'];
+            const collections = ['news', 'categories', 'works', 'users', 'albums', 'settings'];
             
             collections.forEach(col => {
                 const unsubscribe = onSnapshot(getCollectionRef(col), (snapshot) => {
@@ -454,6 +459,7 @@
             switch (state.currentPage) {
                 case 'home': content.innerHTML = tmplHome(); break;
                 case 'works': content.innerHTML = tmplWorks(); break;
+                case 'albums': content.innerHTML = tmplAlbums(); break;
                 case 'login': content.innerHTML = tmplLogin(); break;
                 case 'admin': content.innerHTML = state.currentUser?.role === 'admin' ? tmplAdmin() : tmplWorks(); break;
                 case 'student': content.innerHTML = state.currentUser?.role === 'student' ? tmplStudent() : tmplWorks(); break;
@@ -466,6 +472,7 @@
             const menu = document.getElementById('nav-menu');
             let html = `
                 <button onclick="navigate('works')" class="lib-btn text-sm sm:text-base ${state.currentPage==='works'?'bg-lib-wood/10 text-lib-wood':'text-gray-600 hover:bg-gray-100'}">作品大廳</button>
+                <button onclick="navigate('albums')" class="lib-btn text-sm sm:text-base ${state.currentPage==='albums'?'bg-lib-wood/10 text-lib-wood':'text-gray-600 hover:bg-gray-100'}">活動相簿</button>
                 <button onclick="navigate('home')" class="lib-btn text-sm sm:text-base ${state.currentPage==='home'?'bg-lib-wood/10 text-lib-wood':'text-gray-600 hover:bg-gray-100'}">最新消息</button>
             `;
 
@@ -645,6 +652,92 @@
                     <div class="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 relative shadow-2xl border-t-8 border-lib-wood">
                         <button onclick="closeNewsModal()" class="absolute top-4 right-4 text-gray-400 hover:text-red-500 text-2xl transition"><i class="fa-solid fa-xmark"></i></button>
                         <div id="news-modal-content"></div>
+                    </div>
+                </div>
+            `;
+        };
+
+        // ==========================================
+        // 視圖 2.5：活動相簿 (雲端硬碟超連結展示)
+        // ==========================================
+        const tmplAlbums = () => {
+            const allYears = getAllYears();
+            if (window.albumFilterYear === undefined) window.albumFilterYear = 'ALL';
+
+            let displayAlbums = [...state.data.albums].sort((a, b) =>
+                Number(b.academicYear || 0) - Number(a.academicYear || 0) || (b.createdAt || 0) - (a.createdAt || 0)
+            );
+            if (window.albumFilterYear && window.albumFilterYear !== 'ALL') {
+                displayAlbums = displayAlbums.filter(a => String(a.academicYear || getActiveYear()) === window.albumFilterYear);
+            }
+
+            const albumsHtml = displayAlbums.map(a => {
+                const albumYear = String(a.academicYear || getActiveYear());
+                const coverThumb = a.coverUrl
+                    ? escapeHtml(getThumbnailUrl(a.coverUrl))
+                    : 'https://placehold.co/600x400/CCFBF1/0F766E?text=活動相簿';
+
+                return `
+                    <div class="bg-white rounded-t-lg rounded-b-sm shadow-md border-t-[8px] border-lib-teal flex flex-col justify-between transform transition hover:-translate-y-1 hover:shadow-lg overflow-hidden h-full">
+                        <div>
+                            <a href="${escapeHtml(a.driveLink)}" target="_blank" class="block overflow-hidden bg-gray-100 h-52 relative group" title="點擊開啟雲端相簿">
+                                <img src="${coverThumb}" alt="${escapeHtml(a.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.onerror=null; this.src='https://placehold.co/600x400/CCFBF1/0F766E?text=點擊開啟雲端相簿';">
+                                <div class="absolute top-3 left-3">
+                                    <span class="bg-slate-800/85 text-white px-2.5 py-1 text-xs font-bold rounded shadow backdrop-blur-sm">${escapeHtml(albumYear)} 年度</span>
+                                </div>
+                                <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition flex items-center justify-center">
+                                    <span class="bg-black/75 text-white text-sm px-4 py-2 rounded-full opacity-0 group-hover:opacity-100 transition font-bold">
+                                        <i class="fa-brands fa-google-drive mr-1.5"></i>前往雲端相簿
+                                    </span>
+                                </div>
+                            </a>
+                            <div class="p-5">
+                                <div class="text-xs font-bold text-gray-400 mb-1.5 flex items-center">
+                                    <i class="fa-regular fa-calendar mr-1.5 text-lib-teal"></i>${a.createdAt ? new Date(a.createdAt).toLocaleDateString('zh-TW') : ''}
+                                </div>
+                                <h3 class="text-xl font-black text-gray-800 font-serif-title mb-2 leading-snug">
+                                    <a href="${escapeHtml(a.driveLink)}" target="_blank" class="hover:text-lib-teal transition">${escapeHtml(a.title)}</a>
+                                </h3>
+                                ${a.description ? `<p class="text-sm text-gray-600 leading-relaxed line-clamp-2">${escapeHtml(a.description)}</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="p-5 pt-0 mt-auto">
+                            <a href="${escapeHtml(a.driveLink)}" target="_blank" class="w-full lib-btn lib-btn-teal py-2.5 shadow-sm tracking-wider text-sm">
+                                <i class="fa-solid fa-arrow-up-right-from-square mr-2"></i>開啟雲端硬碟相簿
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join('') || `
+                <div class="col-span-full text-center py-20 bg-white shadow rounded-lg border-t-4 border-gray-300">
+                    <i class="fa-regular fa-images text-6xl text-gray-300 mb-4"></i>
+                    <p class="text-gray-500 font-bold text-lg tracking-wide">
+                        ${window.albumFilterYear === 'ALL' ? '目前還沒有建立任何活動相簿喔！' : `${escapeHtml(window.albumFilterYear)} 年度目前尚無活動相簿喔！`}
+                    </p>
+                </div>`;
+
+            const yearOptions = allYears.map(y => `<option value="${escapeHtml(y)}" ${window.albumFilterYear === y ? 'selected' : ''}>${escapeHtml(y)} 年度</option>`).join('');
+
+            return `
+                <div class="max-w-6xl mx-auto">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 pb-5 border-b border-lib-wood/20 gap-4">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-images text-lib-teal text-3xl mr-3"></i>
+                            <div>
+                                <h2 class="text-2xl sm:text-3xl font-black text-gray-800 font-serif-title">活動相簿</h2>
+                                <p class="text-xs text-gray-500 font-bold mt-0.5">點擊相簿封面或按鈕，即可前往雲端硬碟瀏覽活動精彩花絮</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5 w-full md:w-auto">
+                            <select onchange="filterAlbumsYear(this.value)" class="filter-select text-sm w-full sm:w-44" title="依學年度篩選相簿">
+                                <option value="ALL" ${window.albumFilterYear === 'ALL' ? 'selected' : ''}>-- 全部學年度 --</option>
+                                ${yearOptions}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${albumsHtml}
                     </div>
                 </div>
             `;
@@ -927,6 +1020,103 @@
                 `;
             }
 
+            // --- 分頁 4.5：活動相簿管理 ---
+            else if (window.currentAdminTab === 'albums') {
+                const presetCovers = [
+                    { label: '科技藍封面', url: 'https://placehold.co/600x400/0284C7/FFFFFF?text=資訊應用競賽相簿' },
+                    { label: '湖水綠封面', url: 'https://placehold.co/600x400/14B8A6/FFFFFF?text=活動精彩花絮' },
+                    { label: '頒獎典禮', url: 'https://placehold.co/600x400/F59E0B/FFFFFF?text=頒獎典禮留影' },
+                    { label: '賽場實況', url: 'https://placehold.co/600x400/6366F1/FFFFFF?text=競賽實況紀錄' }
+                ];
+
+                const sortedAlbums = [...state.data.albums].sort((a, b) =>
+                    Number(b.academicYear || 0) - Number(a.academicYear || 0) || (b.createdAt || 0) - (a.createdAt || 0)
+                );
+
+                const albumsTableHtml = sortedAlbums.map(a => {
+                    const thumb = a.coverUrl
+                        ? escapeHtml(getThumbnailUrl(a.coverUrl))
+                        : 'https://placehold.co/300x200/CCFBF1/0F766E?text=無封面';
+                    return `
+                        <tr class="hover:bg-gray-50 transition border-b border-gray-100">
+                            <td class="p-3 w-32">
+                                <a href="${escapeHtml(a.driveLink)}" target="_blank" class="block w-28 h-20 rounded overflow-hidden border border-gray-200 bg-gray-50">
+                                    <img src="${thumb}" alt="${escapeHtml(a.title)}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='https://placehold.co/300x200/CCFBF1/0F766E?text=封面預覽';">
+                                </a>
+                            </td>
+                            <td class="p-3 whitespace-nowrap">
+                                <span class="bg-slate-100 border border-slate-300 text-slate-700 text-xs font-black px-2 py-1 rounded">${escapeHtml(a.academicYear || activeYear)} 年度</span>
+                            </td>
+                            <td class="p-3">
+                                <div class="font-bold text-base text-gray-800 font-serif-title">${escapeHtml(a.title)}</div>
+                                ${a.description ? `<div class="text-xs text-gray-500 mt-1">${escapeHtml(a.description)}</div>` : ''}
+                            </td>
+                            <td class="p-3">
+                                <a href="${escapeHtml(a.driveLink)}" target="_blank" class="text-lib-teal hover:underline font-bold text-sm inline-flex items-center">
+                                    <i class="fa-brands fa-google-drive mr-1.5"></i>開啟相簿連結
+                                </a>
+                            </td>
+                            <td class="p-3 text-right whitespace-nowrap">
+                                <button onclick="openEditAlbumModal('${a.id}')" class="lib-btn lib-btn-outline px-3 py-1 text-sm mr-1.5" title="修改相簿"><i class="fa-solid fa-pen mr-1"></i>修改</button>
+                                <button onclick="deleteDocHandler('albums', '${a.id}')" class="lib-btn lib-btn-red px-3 py-1 text-sm" title="刪除相簿"><i class="fa-solid fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                tabContent = `
+                    <div class="mb-8 bg-gray-50 p-6 rounded border border-gray-200">
+                        <h3 class="font-bold text-lg mb-4 text-gray-800 pb-2 border-b border-gray-200"><i class="fa-solid fa-images text-lib-teal mr-2"></i>新增活動相簿</h3>
+                        <form onsubmit="handleAddAlbum(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div class="lg:col-span-2 space-y-4">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block font-bold mb-1 text-sm text-gray-700">所屬學年度</label>
+                                        <select id="add-a-year" class="lib-input cursor-pointer">
+                                            ${allYears.map(y => `<option value="${escapeHtml(y)}" ${y === activeYear ? 'selected' : ''}>${escapeHtml(y)} 學年度</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block font-bold mb-1 text-sm text-gray-700">相簿標題</label>
+                                        <input type="text" id="add-a-title" required class="lib-input" placeholder="例：115 學年度資訊應用競賽頒獎典禮">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1 text-sm text-gray-700">雲端硬碟相簿連結 (超連結)</label>
+                                    <input type="url" id="add-a-link" required class="lib-input" placeholder="https://drive.google.com/drive/folders/...">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1 text-sm text-gray-700">相簿封面圖片網址 <span class="text-xs font-normal text-gray-500">(可貼上 Google 雲端照片分享連結或圖片網址，或從下方快速挑選)</span></label>
+                                    <input type="url" id="add-a-cover" oninput="previewAlbumCover('add-a-cover', 'add-a-cover-preview')" class="lib-input" placeholder="https://drive.google.com/file/d/... 或圖片網址">
+                                    <div class="flex flex-wrap gap-1.5 mt-2">
+                                        <span class="text-xs font-bold text-gray-500 self-center mr-1">快速選擇封面：</span>
+                                        ${presetCovers.map(p => `<button type="button" onclick="selectPresetCover('add-a-cover', 'add-a-cover-preview', '${p.url}')" class="text-xs px-2.5 py-1 rounded bg-white border border-gray-300 hover:border-lib-teal hover:text-lib-teal font-bold transition">${p.label}</button>`).join('')}
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1 text-sm text-gray-700">相簿簡介 (選填)</label>
+                                    <input type="text" id="add-a-desc" class="lib-input" placeholder="簡單介紹本次活動相簿內容...">
+                                </div>
+                                <button type="submit" class="lib-btn lib-btn-teal px-8 py-2.5 text-base shadow-sm"><i class="fa-solid fa-plus mr-1.5"></i>新增相簿</button>
+                            </div>
+                            <div class="flex flex-col justify-start">
+                                <label class="block font-bold mb-1 text-sm text-gray-700">封面預覽</label>
+                                <div class="w-full h-48 rounded-lg border-2 border-dashed border-gray-300 bg-white overflow-hidden flex items-center justify-center">
+                                    <img id="add-a-cover-preview" src="https://placehold.co/600x400/CCFBF1/0F766E?text=請輸入或選擇相簿封面" alt="封面預覽" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='https://placehold.co/600x400/FEE2E2/EF4444?text=圖片無法載入，請確認連結權限';">
+                                </div>
+                                <p class="text-xs text-gray-500 font-bold mt-2"><i class="fa-solid fa-circle-info text-lib-teal mr-1"></i>若使用 Google 雲端照片當封面，請確認該照片已開啟「知道連結的使用者皆可檢視」。</p>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="border border-gray-200 rounded bg-white overflow-x-auto shadow-sm">
+                        <table class="w-full text-left min-w-[720px]">
+                            <thead><tr class="bg-gray-100 text-sm text-gray-600"><th class="p-3 font-bold">相簿封面</th><th class="p-3 font-bold">學年度</th><th class="p-3 font-bold">相簿標題與簡介</th><th class="p-3 font-bold">雲端連結</th><th class="p-3 text-right font-bold">操作</th></tr></thead>
+                            <tbody>${albumsTableHtml || '<tr><td colspan="5" class="p-8 text-center text-gray-400 font-bold">尚未新增任何活動相簿</td></tr>'}</tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
             // --- 分頁 5：成績與作品管理 (支援學年度與比賽項目篩選 + 批次刪除) ---
             else if (window.currentAdminTab === 'grades') {
                 window.selectedWorkIds = window.selectedWorkIds || [];
@@ -1044,6 +1234,7 @@
                     <div class="flex flex-wrap pl-2 gap-1">
                         <button onclick="switchAdminTab('grades')" class="${tabClass('grades', 'lib-btn-wood')}"><i class="fa-solid fa-ranking-star mr-1"></i> 成績與作品</button>
                         <button onclick="switchAdminTab('news')" class="${tabClass('news', 'lib-btn-pink')}"><i class="fa-solid fa-bullhorn mr-1"></i> 系統公告</button>
+                        <button onclick="switchAdminTab('albums')" class="${tabClass('albums', 'lib-btn-teal')}"><i class="fa-solid fa-images mr-1"></i> 活動相簿</button>
                         <button onclick="switchAdminTab('categories')" class="${tabClass('categories', 'lib-btn-orange')}"><i class="fa-solid fa-tags mr-1"></i> 比賽項目</button>
                         <button onclick="switchAdminTab('users')" class="${tabClass('users', 'lib-btn-blue')}"><i class="fa-solid fa-users mr-1"></i> 帳號管理</button>
                         <button onclick="switchAdminTab('settings')" class="${tabClass('settings', 'lib-btn-purple')}"><i class="fa-solid fa-sliders mr-1"></i> 網站與學年度設定</button>
@@ -1051,6 +1242,55 @@
                     
                     <div class="bg-white p-6 rounded-b rounded-tr shadow-md border border-gray-200 border-t-4 border-t-lib-wood z-0 relative -mt-px">
                         ${tabContent}
+                    </div>
+                </div>
+
+                <!-- 修改活動相簿 Modal -->
+                <div id="edit-album-modal" class="fixed inset-0 bg-gray-900/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+                    <div class="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto p-8 relative shadow-2xl border-t-8 border-lib-teal">
+                        <button type="button" onclick="closeEditAlbumModal()" class="absolute top-4 right-4 text-gray-400 hover:text-red-500 text-2xl transition"><i class="fa-solid fa-xmark"></i></button>
+                        <h3 class="font-black text-2xl mb-4 text-gray-800 border-b pb-3 font-serif-title"><i class="fa-solid fa-images mr-2 text-lib-teal"></i>修改活動相簿</h3>
+                        <form onsubmit="submitEditAlbum(event)" class="space-y-4 text-left">
+                            <input type="hidden" id="edit-a-id">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block font-bold mb-1 text-sm text-gray-700">所屬學年度</label>
+                                    <select id="edit-a-year" class="lib-input cursor-pointer">
+                                        ${allYears.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)} 學年度</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block font-bold mb-1 text-sm text-gray-700">相簿標題</label>
+                                    <input type="text" id="edit-a-title" required class="lib-input">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1 text-sm text-gray-700">雲端硬碟相簿連結</label>
+                                <input type="url" id="edit-a-link" required class="lib-input">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1 text-sm text-gray-700">相簿封面圖片網址 (Google 雲端照片連結或圖片網址)</label>
+                                <input type="url" id="edit-a-cover" oninput="previewAlbumCover('edit-a-cover', 'edit-a-cover-preview')" class="lib-input">
+                                <div class="flex flex-wrap gap-1.5 mt-2">
+                                    <span class="text-xs font-bold text-gray-500 self-center mr-1">快速替換封面：</span>
+                                    <button type="button" onclick="selectPresetCover('edit-a-cover', 'edit-a-cover-preview', 'https://placehold.co/600x400/0284C7/FFFFFF?text=資訊應用競賽相簿')" class="text-xs px-2.5 py-1 rounded bg-gray-50 border border-gray-300 hover:border-lib-teal hover:text-lib-teal font-bold transition">科技藍封面</button>
+                                    <button type="button" onclick="selectPresetCover('edit-a-cover', 'edit-a-cover-preview', 'https://placehold.co/600x400/14B8A6/FFFFFF?text=活動精彩花絮')" class="text-xs px-2.5 py-1 rounded bg-gray-50 border border-gray-300 hover:border-lib-teal hover:text-lib-teal font-bold transition">湖水綠封面</button>
+                                    <button type="button" onclick="selectPresetCover('edit-a-cover', 'edit-a-cover-preview', 'https://placehold.co/600x400/F59E0B/FFFFFF?text=頒獎典禮留影')" class="text-xs px-2.5 py-1 rounded bg-gray-50 border border-gray-300 hover:border-lib-teal hover:text-lib-teal font-bold transition">頒獎典禮</button>
+                                    <button type="button" onclick="selectPresetCover('edit-a-cover', 'edit-a-cover-preview', 'https://placehold.co/600x400/6366F1/FFFFFF?text=競賽實況紀錄')" class="text-xs px-2.5 py-1 rounded bg-gray-50 border border-gray-300 hover:border-lib-teal hover:text-lib-teal font-bold transition">賽場實況</button>
+                                </div>
+                            </div>
+                            <div class="w-full h-44 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center">
+                                <img id="edit-a-cover-preview" src="https://placehold.co/600x400/CCFBF1/0F766E?text=封面預覽" alt="封面預覽" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='https://placehold.co/600x400/FEE2E2/EF4444?text=圖片無法載入';">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1 text-sm text-gray-700">相簿簡介 (選填)</label>
+                                <input type="text" id="edit-a-desc" class="lib-input">
+                            </div>
+                            <div class="pt-4 text-right flex justify-end space-x-3">
+                                <button type="button" onclick="closeEditAlbumModal()" class="lib-btn lib-btn-outline px-6 py-2">取消</button>
+                                <button type="submit" class="lib-btn lib-btn-teal px-8 py-2">儲存修改</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
 
@@ -1398,6 +1638,7 @@
         // ==========================================
         window.filterWorksYear = (year) => { window.currentFilterYear = year; render(); };
         window.filterWorks = (catId) => { window.currentFilterCat = catId; render(); };
+        window.filterAlbumsYear = (year) => { window.albumFilterYear = year; render(); };
         window.filterJudgeYear = (year) => { window.judgeFilterYear = year; render(); };
         window.filterJudgeCategory = (catId) => { window.judgeFilterCat = catId; render(); };
         window.filterAdminGradesYear = (year) => { window.adminFilterYear = year; window.selectedWorkIds = []; render(); };
@@ -1876,6 +2117,98 @@
                 showToast('公告修改成功！');
                 closeEditNewsModal();
             } catch (err) { console.error(err); showToast('修改失敗', 'error'); }
+        };
+
+        // ==========================================
+        // 活動相簿管理邏輯 (新增、修改、封面即時預覽)
+        // ==========================================
+        window.previewAlbumCover = (inputId, previewId) => {
+            const url = document.getElementById(inputId)?.value.trim() || '';
+            const previewEl = document.getElementById(previewId);
+            if (!previewEl) return;
+            previewEl.src = url ? getThumbnailUrl(url) : 'https://placehold.co/600x400/CCFBF1/0F766E?text=請輸入或選擇相簿封面';
+        };
+
+        window.selectPresetCover = (inputId, previewId, presetUrl) => {
+            const inputEl = document.getElementById(inputId);
+            if (inputEl) {
+                inputEl.value = presetUrl;
+                previewAlbumCover(inputId, previewId);
+            }
+        };
+
+        window.handleAddAlbum = async (e) => {
+            e.preventDefault();
+            if (!state.authUser || state.currentUser?.role !== 'admin') return;
+
+            const academicYear = document.getElementById('add-a-year').value;
+            const title = document.getElementById('add-a-title').value.trim();
+            const driveLink = document.getElementById('add-a-link').value.trim();
+            const coverUrl = document.getElementById('add-a-cover').value.trim();
+            const description = document.getElementById('add-a-desc').value.trim();
+
+            try {
+                await addDoc(getCollectionRef('albums'), {
+                    academicYear,
+                    title,
+                    driveLink,
+                    coverUrl,
+                    description,
+                    createdAt: Date.now()
+                });
+                showToast('活動相簿新增成功！');
+                e.target.reset();
+                previewAlbumCover('add-a-cover', 'add-a-cover-preview');
+            } catch (err) {
+                console.error(err);
+                showToast('新增相簿失敗', 'error');
+            }
+        };
+
+        window.openEditAlbumModal = (id) => {
+            const album = state.data.albums.find(a => a.id === id);
+            if (!album) return;
+
+            document.getElementById('edit-a-id').value = id;
+            document.getElementById('edit-a-year').value = String(album.academicYear || getActiveYear());
+            document.getElementById('edit-a-title').value = album.title || '';
+            document.getElementById('edit-a-link').value = album.driveLink || '';
+            document.getElementById('edit-a-cover').value = album.coverUrl || '';
+            document.getElementById('edit-a-desc').value = album.description || '';
+            previewAlbumCover('edit-a-cover', 'edit-a-cover-preview');
+
+            document.getElementById('edit-album-modal').classList.remove('hidden');
+        };
+
+        window.closeEditAlbumModal = () => {
+            document.getElementById('edit-album-modal').classList.add('hidden');
+        };
+
+        window.submitEditAlbum = async (e) => {
+            e.preventDefault();
+            if (!state.authUser || state.currentUser?.role !== 'admin') return;
+
+            const id = document.getElementById('edit-a-id').value;
+            const academicYear = document.getElementById('edit-a-year').value;
+            const title = document.getElementById('edit-a-title').value.trim();
+            const driveLink = document.getElementById('edit-a-link').value.trim();
+            const coverUrl = document.getElementById('edit-a-cover').value.trim();
+            const description = document.getElementById('edit-a-desc').value.trim();
+
+            try {
+                await updateDoc(getDocRef('albums', id), {
+                    academicYear,
+                    title,
+                    driveLink,
+                    coverUrl,
+                    description
+                });
+                showToast('活動相簿已修改！');
+                closeEditAlbumModal();
+            } catch (err) {
+                console.error(err);
+                showToast('修改相簿失敗', 'error');
+            }
         };
 
         window.openEditWorkModal = (id) => {
